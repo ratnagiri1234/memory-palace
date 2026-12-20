@@ -76,10 +76,10 @@ shasum -a 256 index.html      # Mac
 Get-FileHash index.html       # Windows PowerShell
 ```
 
-SHA-256 of `index.html` v1.4:
+SHA-256 of `index.html` v1.5:
 
 ```
-b3e152a0c100ff46de439470cf40c9ea4b032f9fe2c3f7d00706768cf11ff53b
+8a3ccc2f4fdee161abf9163521bcc0e7350eb3809b92ed9b27a568fa80c4ca96
 ```
 
 (Update this line with every version.)

@@ -1,7 +1,7 @@
 <!doctype html>
 <!--
   Memory Palace - an offline ASCII memory-palace trainer.
-  Version 1.4
+  Version 1.5
   SPDX-License-Identifier: GPL-3.0-or-later
   (Default licence suggested for F-Droid. Change this line and add a LICENSE file if you prefer another FOSS licence.)
 
@@ -17,7 +17,7 @@
 :root{--bg:#f7f7f7;--fg:#535353;--dim:#b5b5b5;--hi:#e8e8e8;--c0:#c0392b;--c1:#b9770e;--c2:#1e8449;--c3:#2471a3;--c4:#8e44ad;--c5:#535353;--pl:#8a1fe0;--plb:rgba(138,31,224,.16);box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#202124;--fg:#d0d0d0;--dim:#555;--hi:#35363a;--c0:#ff6b5e;--c1:#f0b04a;--c2:#5fd17f;--c3:#6cb6ff;--c4:#c993ff;--c5:#d0d0d0;--pl:#d58bff;--plb:rgba(213,139,255,.22)}}
 :root[data-theme="dark"]{--bg:#202124;--fg:#d0d0d0;--dim:#555;--hi:#35363a;--c0:#ff6b5e;--c1:#f0b04a;--c2:#5fd17f;--c3:#6cb6ff;--c4:#c993ff;--c5:#d0d0d0;--pl:#d58bff;--plb:rgba(213,139,255,.22)}
-html{scroll-padding-top:env(safe-area-inset-top,0px)}
+html{scroll-padding-top:env(safe-area-inset-top,0px);touch-action:manipulation;-webkit-text-size-adjust:100%}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--fg);font:14px/1.4 "Courier New",Courier,monospace;display:flex;flex-direction:column;align-items:center;padding:12px}
 main{width:100%;max-width:520px}
@@ -31,7 +31,7 @@ pre{margin:0;font:inherit}
 #ms{min-height:2.8em;margin:6px 0;word-break:break-word}
 #nt{min-height:2.8em;border-left:3px solid var(--fg);padding-left:8px;margin:6px 0;word-break:break-word}
 .bar{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
-button{font:inherit;color:var(--fg);background:var(--bg);border:2px solid var(--fg);padding:6px 10px;cursor:pointer;min-height:38px}
+button{touch-action:manipulation;-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;font:inherit;color:var(--fg);background:var(--bg);border:2px solid var(--fg);padding:6px 10px;cursor:pointer;min-height:38px}
 button:active{background:var(--fg);color:var(--bg)}
 button:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px solid var(--c3);outline-offset:1px}
 .pad{display:grid;grid-template-columns:repeat(3,56px);grid-template-rows:repeat(2,48px);gap:4px;justify-content:center;margin:8px 0}
@@ -40,7 +40,7 @@ button:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px soli
 .pad [data-k=l]{grid-column:1;grid-row:2}
 .pad [data-k=d]{grid-column:2;grid-row:2}
 .pad [data-k=r]{grid-column:3;grid-row:2}
-input[type=text],input[type=password],textarea{font:inherit;width:100%;color:var(--fg);background:var(--bg);border:2px solid var(--fg);padding:6px;margin:4px 0}
+input[type=text],input[type=password],textarea{font:inherit;font-size:16px;width:100%;color:var(--fg);background:var(--bg);border:2px solid var(--fg);padding:6px;margin:4px 0}
 textarea{height:90px}
 .p{display:none;border:2px dashed var(--fg);padding:8px;margin:8px 0}
 .p.on{display:block}
