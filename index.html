@@ -1,0 +1,222 @@
+<!doctype html>
+<!--
+  Memory Palace - an offline ASCII memory-palace trainer.
+  Version 1.4
+  SPDX-License-Identifier: GPL-3.0-or-later
+  (Default licence suggested for F-Droid. Change this line and add a LICENSE file if you prefer another FOSS licence.)
+
+  Word list: 2048-word subset of the EFF Long Wordlist (CC BY 3.0 US), https://www.eff.org/dice
+  Single file, no dependencies, no network requests, no analytics, no ads.
+  Notes are stored only in this browser (localStorage). Secret notes are encrypted locally with AES-256-GCM.
+-->
+<html lang="en"><head><meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Memory Palace</title>
+<style>
+:root{--bg:#f7f7f7;--fg:#535353;--dim:#b5b5b5;--hi:#e8e8e8;--c0:#c0392b;--c1:#b9770e;--c2:#1e8449;--c3:#2471a3;--c4:#8e44ad;--c5:#535353;--pl:#8a1fe0;--plb:rgba(138,31,224,.16);box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#202124;--fg:#d0d0d0;--dim:#555;--hi:#35363a;--c0:#ff6b5e;--c1:#f0b04a;--c2:#5fd17f;--c3:#6cb6ff;--c4:#c993ff;--c5:#d0d0d0;--pl:#d58bff;--plb:rgba(213,139,255,.22)}}
+:root[data-theme="dark"]{--bg:#202124;--fg:#d0d0d0;--dim:#555;--hi:#35363a;--c0:#ff6b5e;--c1:#f0b04a;--c2:#5fd17f;--c3:#6cb6ff;--c4:#c993ff;--c5:#d0d0d0;--pl:#d58bff;--plb:rgba(213,139,255,.22)}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:14px/1.4 "Courier New",Courier,monospace;display:flex;flex-direction:column;align-items:center;padding:12px}
+main{width:100%;max-width:520px}
+h1{font-size:16px;margin:0 0 2px;font-weight:700}
+#rm{margin:0 0 6px}
+pre{margin:0;font:inherit}
+#v{font-size:min(calc((100vw - 48px)/23.5),17px);line-height:1.15;letter-spacing:0;background:var(--bg);border:2px solid var(--fg);padding:6px;overflow-x:auto;white-space:pre}
+#v span.t{background:var(--hi);outline:1px solid var(--fg)}
+.me{color:var(--pl);font-weight:700;background:var(--plb)}
+#v .f{color:var(--dim)}
+#ms{min-height:2.8em;margin:6px 0;word-break:break-word}
+#nt{min-height:2.8em;border-left:3px solid var(--fg);padding-left:8px;margin:6px 0;word-break:break-word}
+.bar{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
+button{font:inherit;color:var(--fg);background:var(--bg);border:2px solid var(--fg);padding:6px 10px;cursor:pointer;min-height:38px}
+button:active{background:var(--fg);color:var(--bg)}
+button:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px solid var(--c3);outline-offset:1px}
+.pad{display:grid;grid-template-columns:repeat(3,56px);grid-template-rows:repeat(2,48px);gap:4px;justify-content:center;margin:8px 0}
+.pad button{padding:0}
+.pad [data-k=u]{grid-column:2;grid-row:1}
+.pad [data-k=l]{grid-column:1;grid-row:2}
+.pad [data-k=d]{grid-column:2;grid-row:2}
+.pad [data-k=r]{grid-column:3;grid-row:2}
+input[type=text],input[type=password],textarea{font:inherit;width:100%;color:var(--fg);background:var(--bg);border:2px solid var(--fg);padding:6px;margin:4px 0}
+textarea{height:90px}
+.p{display:none;border:2px dashed var(--fg);padding:8px;margin:8px 0}
+.p.on{display:block}
+#vs{white-space:pre-wrap;word-break:break-word}
+.sw{display:flex;gap:6px;margin:6px 0;flex-wrap:wrap}
+.sw button{width:38px;padding:0;color:inherit}
+.sw button[aria-pressed=true]{outline:3px solid var(--fg);outline-offset:2px}
+label{display:block;margin:4px 0}
+label.sk{display:flex;align-items:center;gap:10px;border:2px solid var(--fg);padding:10px;margin:10px 0;cursor:pointer;font-weight:700}
+input[type=checkbox]{width:24px;height:24px;accent-color:var(--pl);flex:none}
+small{color:var(--dim)}
+</style></head><body><main>
+<h1>MEMORY PALACE</h1>
+<p id="rm"></p>
+<pre id="v" aria-label="Palace room view"></pre>
+<div id="ms" role="status"></div>
+<div id="nt"></div>
+<div class="pad"><button class="u" data-k="u" aria-label="Up">^</button><button data-k="l" aria-label="Left">&lt;</button><button data-k="d" aria-label="Down">v</button><button data-k="r" aria-label="Right">&gt;</button></div>
+<div class="bar">
+<button id="bW">Write (E)</button><button id="bM">Map (M)</button><button id="bQ">Recall (Q)</button><button id="bV">Vault (V)</button><button id="bI">Backup (B)</button><button id="bT">Theme</button>
+</div>
+
+<div class="p" id="p-ed">
+<div id="edh"></div>
+<textarea id="ti" maxlength="280" placeholder="What do you want to store here? (up to 280 characters)" spellcheck="false"></textarea>
+<div class="sw" id="sw"></div>
+<label class="sk"><input type="checkbox" id="sec"> Secret: encrypt this note (vault must be unlocked)</label>
+<div class="bar"><button id="sv">Save note</button><button id="dl">Delete note</button><button data-x="1">Close</button></div>
+</div>
+
+<div class="p" id="p-vt">
+<div id="vs"></div>
+<input type="password" id="pw" placeholder="Vault passphrase" autocomplete="off">
+<div id="pm"></div>
+<div class="bar"><button id="un">Unlock</button><button id="gp">Generate 12 words</button><button id="lk">Lock</button><button data-x="1">Close</button></div>
+<small>Secret notes are encrypted on this device with a random 256-bit key (AES-256-GCM) that your passphrase unlocks. Nothing is stored in plain form. If you forget the passphrase, the secret notes are gone, so store hints, not real passwords. A new vault needs a strong passphrase: Generate 12 words makes a random one. Write it down.</small>
+</div>
+
+<div class="p" id="p-rc">
+<div id="rq"></div>
+<input type="text" id="ra" maxlength="280" autocomplete="off" placeholder="Type what you wrote there">
+<div class="bar"><button id="rk">Check</button><button id="rn">Next</button><button data-x="1">Close</button></div>
+</div>
+
+<div class="p" id="p-mp"><pre id="mpv"></pre><div class="bar"><button data-x="1">Close</button></div><small>@ you, * rooms with notes, o empty rooms. Letters across, numbers down give the room code.</small></div>
+
+<div class="p" id="p-io">
+<textarea id="ta" spellcheck="false" placeholder="Backup JSON appears here. Paste a backup here to import."></textarea>
+<div class="bar"><button id="ex">Show backup</button><button id="im">Import (replaces all)</button><button id="er">Erase everything</button><button data-x="1">Close</button></div>
+<small>Everything lives only in this browser. Copy a backup somewhere safe. Secret notes stay encrypted in it.</small>
+</div>
+<p><small>Move: arrows or WASD. Walls show their numbers (1-56, clockwise from the top-left). Face a wall or a lettered object and press E. Each spot has an address such as C5-23 (room C5, wall 23) or C5-K (object K). Rooms connect through gaps in the walls.</small></p>
+</main>
+<script>
+"use strict";
+const W=19,H=11,G=8,MX=9,MY=5,IT=600000,SK="mp2",$=i=>document.getElementById(i);
+const ADJ=["Ember","Silent","Gilded","Hollow","Mossy","Crimson","Frozen","Humming"],NOU=["Hall","Cellar","Atrium","Library","Cistern","Gallery","Vault","Garden"],OB="TYHAKMVX";
+const CN=["red","amber","green","blue","violet","plain"],cl=(n,a,b)=>Math.max(a,Math.min(b,n|0));
+function rng(s){let a=s>>>0;return()=>{a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+let S=null;
+try{S=JSON.parse(localStorage.getItem(SK))}catch(e){S=null}
+if(!S||typeof S.seed!=="number"||!S.notes||typeof S.notes!=="object")S={seed:(Math.random()*4294967296)>>>0,notes:{},rx:3,ry:3,x:MX,y:MY,v:null};
+S.rx=cl(S.rx,0,G-1);S.ry=cl(S.ry,0,G-1);S.x=cl(S.x,0,W-1);S.y=cl(S.y,0,H-1);
+function save(){try{localStorage.setItem(SK,JSON.stringify(S))}catch(e){msg("Could not save: browser storage is blocked or full.")}}
+let D;
+function build(){const r=rng(S.seed);D=Array.from({length:G*G},()=>({r:0,d:0}));
+const seen=new Set([0]),st=[0];
+const op=(a,b)=>{if(b===a+1)D[a].r=1;else if(b===a-1)D[b].r=1;else if(b===a+G)D[a].d=1;else D[b].d=1};
+const nb=i=>{const x=i%G,y=(i/G)|0,o=[];if(x>0)o.push(i-1);if(x<G-1)o.push(i+1);if(y>0)o.push(i-G);if(y<G-1)o.push(i+G);return o};
+while(st.length){const c=st[st.length-1],o=nb(c).filter(n=>!seen.has(n));if(!o.length){st.pop();continue}const n=o[(r()*o.length)|0];op(c,n);seen.add(n);st.push(n)}
+for(let k=0;k<14;k++){const c=(r()*G*G)|0,o=nb(c);op(c,o[(r()*o.length)|0])}}
+build();
+function has(rx,ry,d){const i=ry*G+rx;if(d==="r")return rx<G-1&&D[i].r;if(d==="l")return rx>0&&D[i-1].r;if(d==="d")return ry<G-1&&D[i].d;return ry>0&&D[i-G].d}
+const oc={};
+function objs(rx,ry){const k=rx+","+ry;if(oc[k])return oc[k];const r=rng(S.seed^(rx*73856093)^(ry*19349663)^1),o={},pool=OB.split(""),n=4+((r()*4)|0);
+for(let i=0;i<n;i++){const x=2+((r()*(W-4))|0),y=1+((r()*(H-2))|0);if(y===MY||x===MX||o[x+","+y])continue;o[x+","+y]=pool.splice((r()*pool.length)|0,1)[0]}return oc[k]=o}
+function tile(rx,ry,x,y){if(x<0||y<0||x>=W||y>=H)return"#";
+if(x===0||x===W-1||y===0||y===H-1){if(y===MY&&x===0&&has(rx,ry,"l"))return" ";if(y===MY&&x===W-1&&has(rx,ry,"r"))return" ";if(x===MX&&y===0&&has(rx,ry,"u"))return" ";if(x===MX&&y===H-1&&has(rx,ry,"d"))return" ";return"#"}
+return objs(rx,ry)[x+","+y]||" "}
+const solid=(rx,ry,x,y)=>tile(rx,ry,x,y)!==" ";
+// wall segments are numbered 1..56 clockwise from the top-left corner
+function wn(x,y){if(y===0)return x+1;if(x===W-1)return W+y;if(y===H-1)return W+H-1+(W-1-x);return 2*W+H-2+(H-1-y)}
+const rc=(rx,ry)=>String.fromCharCode(65+rx)+(ry+1);
+const addr=(rx,ry,x,y)=>{const g=tile(rx,ry,x,y);return rc(rx,ry)+"-"+(g==="#"?wn(x,y):g)};
+function rname(rx,ry){const r=rng(S.seed+rx*31+ry*17+99);return ADJ[(r()*8)|0]+" "+NOU[(r()*8)|0]}
+let face=[0,-1],col=0,tok=0,KEY=null,mode=null,ED=null,RQ=null;
+const key=(rx,ry,x,y)=>rx+","+ry+","+x+","+y;
+function target(){const{rx,ry,x,y}=S;const p=[x+face[0],y+face[1]];if(p[0]>=0&&p[1]>=0&&p[0]<W&&p[1]<H&&solid(rx,ry,p[0],p[1]))return{x:p[0],y:p[1]};
+for(const d of[[0,-1],[1,0],[0,1],[-1,0]]){const a=x+d[0],b=y+d[1];if(a>=0&&b>=0&&a<W&&b<H&&solid(rx,ry,a,b))return{x:a,y:b}}return null}
+function draw(){const P=$("v");P.textContent="";const t=target();
+for(let y=0;y<H;y++){for(let x=0;x<W;x++){const s=document.createElement("span"),n=S.notes[key(S.rx,S.ry,x,y)],g=tile(S.rx,S.ry,x,y),me=x===S.x&&y===S.y;let tx;
+if(me)tx="@ ";else if(g==="#")tx=String(wn(x,y)).padStart(2,"0");else if(g!==" ")tx=g+" ";else tx=(x+y)%4===0?". ":"  ";
+if(n){s.style.color="var(--c"+n.c+")";s.style.fontWeight="700";s.style.textDecoration=n.s?"underline dotted":"underline"}else if(g===" "&&!me)s.className="f";if(me)s.className="me";
+if(t&&t.x===x&&t.y===y)s.classList.add("t");
+s.textContent=tx;P.append(s)}P.append("\n")}
+$("rm").textContent=rname(S.rx,S.ry)+"  ["+rc(S.rx,S.ry)+"]";info()}
+async function info(){const my=++tok,t=target(),B=$("nt");B.textContent="";B.style.whiteSpace="pre-wrap";B.style.color="";
+if(!t){B.textContent="Walk up to a numbered wall or a lettered object to read or write on it.";B.style.borderColor="var(--dim)";return}
+const a=addr(S.rx,S.ry,t.x,t.y),n=S.notes[key(S.rx,S.ry,t.x,t.y)];
+if(!n){B.textContent="Address "+a+" is empty. Press E to write.";B.style.borderColor="var(--dim)";return}
+B.style.borderColor="var(--c"+n.c+")";B.style.color="var(--c"+n.c+")";
+if(!n.s){B.textContent="["+a+"]\n"+n.t;return}
+if(!KEY){B.textContent="["+a+"] Secret note. Unlock the vault (V) to read it.";return}
+try{const x=await opn(n.e,KEY);if(my===tok)B.textContent="["+a+"]\n"+x}catch(e){if(my===tok)B.textContent="["+a+"] Could not decrypt this note."}}
+function msg(t){$("ms").textContent=t}
+function move(dx,dy){if(mode==="ed")return;face=[dx,dy];const nx=S.x+dx,ny=S.y+dy;
+if(nx<0){S.rx--;S.x=W-1}else if(nx>=W){S.rx++;S.x=0}else if(ny<0){S.ry--;S.y=H-1}else if(ny>=H){S.ry++;S.y=0}
+else if(!solid(S.rx,S.ry,nx,ny)){S.x=nx;S.y=ny}
+S.rx=cl(S.rx,0,G-1);S.ry=cl(S.ry,0,G-1);msg("");save();draw()}
+const MV={ArrowUp:[0,-1],w:[0,-1],ArrowDown:[0,1],s:[0,1],ArrowLeft:[-1,0],a:[-1,0],ArrowRight:[1,0],d:[1,0]};
+document.querySelectorAll(".pad button").forEach(b=>b.onclick=()=>move(...{u:[0,-1],d:[0,1],l:[-1,0],r:[1,0]}[b.dataset.k]));
+function show(m){mode=m;["ed","vt","rc","mp","io"].forEach(i=>$("p-"+i).classList.toggle("on",i===m));if(m)$("p-"+m).scrollIntoView({block:"start"});else scrollTo(0,0);if(m==="ed")$("ti").focus({preventScroll:true})}
+document.querySelectorAll("[data-x]").forEach(b=>b.onclick=()=>{show(null);$("pw").value="";$("pw").type="password";$("pm").textContent="";$("ta").value=""});
+addEventListener("keydown",e=>{const tg=document.activeElement.tagName;if(tg==="INPUT"||tg==="TEXTAREA")return;
+const k=e.key.length===1?e.key.toLowerCase():e.key;if(MV[k]){e.preventDefault();move(...MV[k])}
+else if(k.length===1&&"emqvb".includes(k)){e.preventDefault();({e:openEd,m:openMap,q:openRc,v:openVt,b:()=>show("io")})[k]()}else if(k==="Escape")show(null)});
+$("bW").onclick=openEd;$("bM").onclick=openMap;$("bQ").onclick=openRc;$("bV").onclick=openVt;$("bI").onclick=()=>show("io");
+$("bT").onclick=()=>{const r=document.documentElement,d=r.dataset.theme==="dark"||(!r.dataset.theme&&matchMedia("(prefers-color-scheme:dark)").matches);r.dataset.theme=d?"light":"dark"};
+const SW=$("sw");CN.forEach((n,i)=>{const b=document.createElement("button");b.textContent="A";b.style.color="var(--c"+i+")";b.setAttribute("aria-label",n);b.setAttribute("aria-pressed",i===0);b.onclick=()=>{col=i;[...SW.children].forEach((c,j)=>c.setAttribute("aria-pressed",j===i))};SW.append(b)});
+function openEd(){const t=target();if(!t){msg("Stand next to a numbered wall or an object first.");return}
+ED=key(S.rx,S.ry,t.x,t.y);const n=S.notes[ED];$("edh").textContent="Writing at address "+addr(S.rx,S.ry,t.x,t.y)+" ("+rname(S.rx,S.ry)+")";
+$("ti").value="";$("sec").checked=!n&&!!KEY;col=n?n.c:col;[...SW.children].forEach((c,j)=>c.setAttribute("aria-pressed",j===col));
+if(n&&!n.s){$("ti").value=n.t}else if(n&&n.s){$("sec").checked=true;if(KEY)opn(n.e,KEY).then(x=>{$("ti").value=x}).catch(()=>{})}
+show("ed")}
+$("sv").onclick=async()=>{const t=$("ti").value.slice(0,280);if(!t){delete S.notes[ED]}else if($("sec").checked){if(!KEY){msg("Unlock the vault first (V).");return}S.notes[ED]={c:col,s:1,e:await seal(t,KEY)}}else S.notes[ED]={c:col,t};
+save();show(null);$("ti").value="";msg(t?"Saved.":"Removed.");draw()};
+$("dl").onclick=()=>{delete S.notes[ED];save();show(null);$("ti").value="";msg("Removed.");draw()};
+$("ti").addEventListener("keydown",e=>{if(e.key==="Enter"&&(e.ctrlKey||e.metaKey))$("sv").click();if(e.key==="Escape"){show(null);$("ti").blur()}});
+// ---- vault: random 256-bit master key (MK) encrypts notes with AES-256-GCM.
+// MK is wrapped by the passphrase (PBKDF2).
+const enc=new TextEncoder(),dec=new TextDecoder(),b64=u=>btoa(String.fromCharCode(...u)),ub=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0)),ri=n=>crypto.getRandomValues(new Uint8Array(n));
+async function seal(t,k){const iv=ri(12);const c=await crypto.subtle.encrypt({name:"AES-GCM",iv},k,enc.encode(t));return b64(iv)+"."+b64(new Uint8Array(c))}
+async function opn(s,k){const[i,c]=s.split(".");return dec.decode(await crypto.subtle.decrypt({name:"AES-GCM",iv:ub(i)},k,ub(c)))}
+const AES={name:"AES-GCM",length:256};
+async function pk(pw,salt,it){const km=await crypto.subtle.importKey("raw",enc.encode(pw),"PBKDF2",false,["deriveKey"]);return crypto.subtle.deriveKey({name:"PBKDF2",salt,iterations:it,hash:"SHA-256"},km,AES,false,["encrypt","decrypt"])}
+async function setMK(raw){KEY=await crypto.subtle.importKey("raw",raw,"AES-GCM",false,["encrypt","decrypt"])}
+const norm=p=>p.trim().toLowerCase().replace(/\s+/g," ");
+async function unlock(pw){const n=norm(pw);if(!S.v){const salt=ri(16),mk=ri(32),k=await pk(n,salt,IT);S.v={s:b64(salt),i:IT,p:await seal(b64(mk),k)};save();await setMK(mk);return true}
+for(const c of new Set([n,pw])){try{const k=await pk(c,ub(S.v.s),S.v.i);await setMK(ub(await opn(S.v.p,k)));return true}catch(e){}}return false}
+function vstat(){$("vs").textContent=KEY?"Vault unlocked.":(S.v?"Vault locked.":"No vault yet. Generate 12 words to create one.")}
+// rough strength estimate (heuristic, penalises repeats); generated passphrases are the safest choice
+function bits(p){let k=0;if(/[a-z]/.test(p))k+=26;if(/[A-Z]/.test(p))k+=26;if(/\d/.test(p))k+=10;if(/[^a-zA-Z0-9]/.test(p))k+=20;if(!k)return 0;return Math.floor(Math.min(p.length,new Set(p).size*2)*Math.log2(k)*0.5)}
+// 12 random words from a 2048-word list: 11 bits each = 132 bits
+const WL="aim art bok cod cut dab dad dig dry duh duo eel elf elk elm emu fax fit foe fog fox gab gag gap gas gem guy had hug hut ice icy ion irk ivy jab jam jet job jot keg lid lip map mom mop mud mug nag net oaf oak oat oil old opt owl pep pod pox pry pug rug rut say shy sip sly tag try tug tux wad why wok wow yam yen yin zap zen zit able acid acre acts afar aged ahoy aide aids ajar aloe alto amid anew aqua area army ashy atom atop avid awry axis barn bash bath bats blah blip blob blog blot boat body boil bolt bony book boss both boxy brim bulb bulk bunt bush bust buzz cage cake calm cane cape case cash chef chip chop chug city clad claw clay clip coat coil coke cola cold colt coma come cone cope copy cork cost cozy crib crop crux cube cure cusp darn dart dash data dawn dean deck deed deem defy deny dial dice dill dime dish disk dock dole dork dose dove down doze drab draw drew drum duct dude duke duly dupe dusk dust duty each eats ebay echo edge edgy emit envy epic even evil exes exit fade fall fame fang feed feel film five flap fled flip flop foam foil folk font food fool from gala game gave gawk gear geek gift glue gnat goal goes golf gone gong good goon gore gory gout gown grab gray grew grid grip grit grub gulf gulp guru gush guts half halt hash hate hazy heap heat huff hula hulk hull hunk hurt hush icky icon idly ipad ipod iron item java jaws jazz jeep jinx john jolt judo july jump june jury keep kelp kept kick kiln kilt king kite kiwi knee kung lair lake lard lark lash last late lazy left lego lend lens lent life lily limb line lint lion lisp list lung lure lurk mace malt mama many math mold most move much muck mule mute mutt myth nail name nape navy neon nerd nest next oboe ogle oink okay omen omit only onto onyx oops ooze oozy opal open ouch oval oven palm pang path pelt perm peso plod plop plot plow ploy plug plus poem poet pogo polo pond pony pope pork posh pout pull pulp puma punk purr putt quit race rack raft rage rake ramp rare rash ream rely reps rice ride rift rind rink riot rise risk robe romp rope rosy ruby rule runt ruse rush rust saga sage said sake salt same sank sash scam self send shed ship shun shut sift silk silo silt size skid slab slam slaw sled slip slit slot slug slum smog snap snub spew spry spud spur stem step stew stir such suds sulk swab swan sway taco take tall tank taps task that thaw thee thud thus tidy tile till tilt tint tiny tray tree trio turf tusk tutu twig tyke unit upon used user veal very vest veto vice visa void wake walk wand wasp wavy wham wick wife wifi wilt wimp wind wing wipe wiry wise wish wolf womb woof wool word work xbox yard yarn yeah yelp yoga yoyo zero zips zone zoom abide acorn afoot agent aging agony alarm album alibi alike aloft aloha aloof amaze amigo amiss among amply amuck anime ankle antsy anvil apple apply apron aptly argue arise aroma array arson ashes aside atlas attic avert avoid award aware bacon badge bagel baggy balmy barge basil basis batch blade blame blast bleak blend bless bling blitz blunt blurb blush boned boney booth boots borax botch briar bribe bride bring brook broom brush brute buggy bully bunch cable cache caddy cadet canal candy carat cargo carry carve cause cedar chain chant chaos charm chase cheer chemo chest chevy chief chili chimp chive chuck chump churn cider cinch civil claim clang clash class clean cleat cleft cling cloak clone cloud coach comfy comic conch coral couch cough cover cramp crank crate crazy creed crepe crept crier croak crock croon cross crown crumb cupid curly curse curve cushy cycle dairy daisy dandy dealt debit decaf decal decoy defog delay delta dense depth deuce diary diner dingo ditch ditzy dizzy dodgy doily dolly donor doozy dowry dress dried drift drone droop drove ducky dwarf dweeb early easel ebony ebook eject elbow elope elude email ember emote ended envoy error erupt ether evade evoke exact exile expel false fancy femur fence fetal fever fiber fifty filth finer flail flame flask flier fling flirt float floss flyer foyer frame frays fried frill front froth fruit gaffe gamma gauze genre gents giant giddy given gizmo glade glass glory glove going gooey goofy grant grape grasp grass green grief grime groin groom grout grove grunt guide gully gummy gusty haiku happy hardy haste hasty haven hedge hefty henna herbs human humid icing idiom image imply issue ivory jawed jelly jimmy judge juice jumbo juror karma kebab knelt knoll kooky kudos lance lanky large lasso legal level lilac limes limit lived liver lunar lurch lying macaw maker mango manly manor mardi mauve maybe molar moody mossy motor mouse mousy movie mower mumbo mummy mural murky music musty nacho nappy nervy niece nifty ninth nutty oasis ocean omega onion opium other ought outer ovary paced pagan panda panic paper parka pasta pasty paver payee pecan penny perky petal petri phony photo plant plaza pluck poach poker polar polka poppy pouch pound press primp print prism prize prone prong proud proxy prune pulse pupil puppy purse quack quail qualm query quill quilt quote rabid radio rally rants raven rebel rehab relay remix reply reset retry rhyme rigid rinse ritzy roast robin rogue roman royal rumor rural saggy saint salon salsa santa sappy satin saucy saved savor scant scarf scion scoff scoop scorn scrap scuff sedan serve setup shady shaft shale shame shape share sheep sheet shell shiny shirt shone shore shove shown shrug shush siren sixth skier skies skype slain slate sleep sleet slick slimy slush small smile smirk smith smock snack snare sneak sneer sniff snort snout snuff speak spent spied spilt spiny spool spoon spout spray sprig squad stack stage stamp stank stark state stays steed steep stilt stock stoke stole stony stood stoop stout stove stray strep strut stuck stump stung suave sugar sushi swarm sweat sweep swept swirl swoop sworn swung tabby tacky tamer tarot tasty taunt theft theme thigh thing thong those thumb tibia tidal timid trace trade train trash treat trial tried truce truck truth tulip tummy tweak tweed twerp twice twins twirl udder ultra uncut unify unlit until unwed upper urban usher usual valid value venue venus vibes video viral virus vista voice voter vowel wafer wager wages waltz watch wharf wheat whiny whole widow width wired woozy worry wound woven wrist xerox yeast yield yummy zebra zippy abacus abroad absurd aching action active affirm afford afloat afraid agenda aghast aliens almost always ambush amount amulet amuser anemia anemic angler angles anthem antics anyhow anyone apache appear arming armory arrest arrive ascent aspect aspire atrium attach attest attire author autism avenge avenue awhile awning babied baboon backer badass baffle bagged baggie baking bamboo banish banked banner banter barber barley barrel basics batboy bauble blazer blinks blouse blurry bobbed bobcat bogged bonded bonnet booted bootie botany bottle bounce bovine boxcar breach breath breezy bright broker bronco browse brunch bubbly bucked buckle budget buffer bundle bungee busboy busily cabbie cackle caddie camera campus canary candle canine cannon cannot canopy capped carbon caress caring cartel carton casino casket catnap catnip cattle caucus caviar cavity celtic census chance chaste chatty cheesy cherub chirpy choice chosen chrome chummy cinema circus citric clammy clause clench client clinic clover clumsy clutch cobalt coerce coffee collie colony common comply concur copier coping cornea corned corral corset cosmic cosmos county cozily crafty crayon crease credit creole crispy crouch crying cuddle cupped curdle curing curled cursor curtly cussed cyclic dagger dander danger dating daybed dealer debate debunk decade decent decode deduce deduct deeply deface defeat define deftly degree delete deluxe demise denial denote depict deploy depose deputy detail detest diaper dilute dimmed dimple dinghy dinner dipped disarm dismay diving doable dollar dollop doodle dorsal dotted dreamt dreamy drench drippy driver drudge duffel dugout duplex duress earful earthy easily easing eatery eclair edging effort egging either elated eleven elixir emblem embody enable enamel encore ending engine enrage enrich ensure entail entity entomb entree enzyme equity erased errand errant estate ethics excess exhale exhume expand expend expire expose extras fabric facing factor falcon family faster faucet feeble feline fender ferris fervor fiddle figure filled filler finale finite flatly fleshy flinch floral follow fondue footer foster frayed french frenzy fridge friend frolic frosty frying galley galore gaming gangly garden gargle garnet garter gazing geiger gently gerbil giggle giggly gilled girdle gladly glance glitch gloomy gluten google gopher gossip gothic graded grader gravel graves grinch groggy groovy grower grudge gurgle gutter hacker halved hamlet hamper hangup hankie hardly hassle hatred hazard hazing header helium helper herald hermit hubcap humble humbly humped humvee hungry hunter hurled hurler husked hyphen idiocy iguana impale impish impose iodine iodize itunes jackal jailer jargon jester jigsaw jockey jovial joyous jumble junior jurist justly keenly kennel kimono kindle kisser kitten ladder ladies lagoon lapdog lapped lather latter laurel lavish legacy legend legume length letter levers lifter likely lining liquid litmus little lively lizard lugged lunacy lushly luxury lyrics maimed making manger mangle manned mantra manual marina marine maroon marrow mascot mashed mating matrix matted matter moaner mobile mockup module monday mooned morale motion motive mowing mulled muppet museum muster mutate mutual muzzle naming napped narrow nature nearby neatly nebula negate nephew neuter nibble nimbly nuclei number numbly nuzzle oblong obtain occupy ocelot online onward outage outbid outing outlet outwit oxford oyster pacify paddle palace paltry pantry papaya parcel pardon parlor parole parted partly pastel pastor patrol pauper pawing paying pebble pectin pellet pencil penpal pester petite phobia phoney plasma plated pledge plural pointy poking police polish poncho popper porous portly posing postal posted pounce powwow prayer prefix prelaw preppy preset prewar primal prison prissy proofs proton proven prozac pucker pueblo pummel purely purify purity purple pushup puzzle quarry quench racing racism radial radish ragged raging raisin ramble ramrod ranged ranger rarity rascal ravine raving rebate reboot rebuff recall recast recede recess recoil recopy recoup rectal reflex reflux refund refuse regain reggae region reheat rejoin relish reload remake remark remold remote rental rented reopen repair repeal repent repose repost reseal resend resize result resume retake retold return retype reverb revert revoke revolt rewash rewind reword rework ribbon richly ridden rimmed ripple roamer robust rocket roping rotten roving rubber rubble rudder ruined runner sacred sadden safely salami saline saloon sample sandal savage savior scarce scared scheme scorch scorer scouts screen script scroll second secret sedate seduce senate senior septum sequel sermon sesame shabby shadow shanty shelve sherry shifty shimmy shorty shower shriek shrill shrine shrink shrunk siding siesta silica silver simple simply single sinner sitcom sitter sizzle skater skewed skewer skinny slacks sliced slider slinky slogan sloped sludge smoked smudge smudgy snazzy sneeze snooze snugly speech sphinx spider spinal spiral splice spoils sponge spongy sports sporty spouse sprain sprawl spring sprite spruce sprung squash squeak squire squirt staple starch static statue stench stereo stingy stinky stooge stream street strewn strict strife strike strobe strode strung stucco stuffy stupor stylus sublet subtly subway sudden suffix suitor sullen sultry supply surely survey swerve swivel swoosh tables tablet taking tamale tamper target tarmac tartly tassel tattoo tavern thinly thirty thread thrift thrive throat tidbit timing tingle tinker tinsel tipped tipper tiring tissue travel treble trench triage trifle tripod trough trunks tumble turkey turret twelve twenty twitch tycoon unable unbend unclad unclip uncork undead unease uneven unfair unglue unholy unison unkind unmade unpack unplug unread unrest unripe unruly unsafe unseen unsnap unsold untidy untold unused unwary unwind unworn update upheld uphold upload uproot upside uptown upwind urchin urging usable utopia vacant valium valley vanity varied veggie velcro vendor verify vessel viewer violet vision volley voyage waffle waking walnut wanted wasabi washer waving whinny whoops widget wildly willed winner winter wisdom wizard wobbly wooing wrench yearly yogurt yonder zombie".split(" ");
+function gen(){const b=ri(24),w=[];for(let i=0;i<12;i++)w.push(WL[((b[2*i]<<8)|b[2*i+1])&2047]);return w}
+$("pw").addEventListener("input",()=>{const p=$("pw").value;if(S.v||!p){$("pm").textContent="";return}const n=bits(p);$("pm").textContent="Strength (rough estimate): "+(n<64?"too weak":n<80?"ok":"strong")+" (~"+n+" bits)"});
+$("gp").onclick=()=>{if(S.v){$("vs").textContent="A vault already exists. Generating is only for creating a new one.";return}
+const w=gen();$("pw").type="text";$("pw").value=w.join(" ");$("pw").dispatchEvent(new Event("input"));
+$("vs").textContent="Write these 12 words down, in order. They are not stored anywhere and cannot be recovered:\n"+w.map((x,i)=>(i+1)+". "+x).join("   ")+"\nThen press Unlock to create the vault."};
+function openVt(){vstat();show("vt");$("pw").focus()}
+$("un").onclick=async()=>{const p=$("pw").value;if(!S.v&&(p.length<14||bits(p)<64)){$("vs").textContent="Too weak for a new vault. Press Generate 12 words, or use a long random phrase (14+ characters).";return}
+if(!(window.crypto&&crypto.subtle)){$("vs").textContent="Encryption is not available in this browser context.";return}
+$("vs").textContent="Working...";const ok=await unlock(p);$("pw").value="";$("pw").type="password";$("pm").textContent="";if(ok){vstat();$("vs").textContent+="\nNext: press Close, walk up to a wall or object, press E. Secret will be pre-ticked while the vault is unlocked.";draw()}else $("vs").textContent="Wrong passphrase."};
+$("lk").onclick=()=>{KEY=null;vstat();draw()};
+$("pw").addEventListener("keydown",e=>{if(e.key==="Enter")$("un").click()});
+function openMap(){const rows=["  "+Array.from({length:2*G-1},(_,x)=>x&1?" ":String.fromCharCode(65+(x>>1))).join("")];
+for(let y=0;y<2*G-1;y++){let s=(y&1)?"  ":((y>>1)+1)+" ";for(let x=0;x<2*G-1;x++){const rx=x>>1,ry=y>>1;
+if(!(x&1)&&!(y&1)){const c=Object.keys(S.notes).some(k=>{const p=k.split(",");return+p[0]===rx&&+p[1]===ry});s+=(rx===S.rx&&ry===S.ry)?"@":c?"*":"o"}
+else if((x&1)&&!(y&1))s+=has(rx,ry,"r")?"-":" ";else if(!(x&1)&&(y&1))s+=has(rx,ry,"d")?"|":" ";else s+=" "}rows.push(s)}
+const M=$("mpv");M.textContent="";rows.forEach(r=>{for(const ch of r){if(ch==="@"){const s=document.createElement("span");s.className="me";s.textContent=ch;M.append(s)}else M.append(ch)}M.append("\n")});show("mp")}
+function openRc(){const l=Object.keys(S.notes).filter(k=>!S.notes[k].s);if(!l.length){msg("Write a few notes first, then drill yourself.");return}
+RQ=l[(Math.random()*l.length)|0];const p=RQ.split(",").map(Number);
+$("rq").textContent="Picture "+rname(p[0],p[1])+" in your mind. At address "+addr(p[0],p[1],p[2],p[3])+": what did you write?";
+$("ra").value="";show("rc");$("ra").focus()}
+$("rk").onclick=()=>{if(!RQ)return;const a=$("ra").value.trim().toLowerCase(),t=S.notes[RQ].t.trim().toLowerCase();$("rq").textContent=a===t?"Correct: "+S.notes[RQ].t:"Not quite. It said: "+S.notes[RQ].t};
+$("rn").onclick=openRc;$("ra").addEventListener("keydown",e=>{if(e.key==="Enter")$("rk").click()});
+$("ex").onclick=()=>{$("ta").value=JSON.stringify({seed:S.seed,notes:S.notes,v:S.v})};
+const st=x=>typeof x==="string"&&x.length<2000;
+$("im").onclick=()=>{try{const j=JSON.parse($("ta").value),n={};if(typeof j.seed!=="number"||!j.notes||typeof j.notes!=="object")throw 0;
+for(const k in j.notes){const o=j.notes[k];if(!/^\d{1,2},\d{1,2},\d{1,2},\d{1,2}$/.test(k)||!o)continue;const c=cl(o.c,0,5);
+if(o.s&&st(o.e))n[k]={c,s:1,e:o.e};else if(typeof o.t==="string")n[k]={c,t:o.t.slice(0,280)}}
+let v=null;if(j.v&&st(j.v.s)&&st(j.v.p)&&typeof j.v.i==="number"){v={s:j.v.s,i:cl(j.v.i,1000,5000000),p:j.v.p}}
+S={seed:j.seed>>>0,notes:n,rx:3,ry:3,x:MX,y:MY,v};KEY=null;for(const k in oc)delete oc[k];build();save();show(null);msg("Imported "+Object.keys(n).length+" notes.");draw()}catch(e){msg("That is not a valid backup.")}};
+let ec=0;$("er").onclick=()=>{if(++ec<2){$("er").textContent="Press again to erase";return}
+ec=0;$("er").textContent="Erase everything";try{localStorage.removeItem(SK)}catch(e){}
+S={seed:(Math.random()*4294967296)>>>0,notes:{},rx:3,ry:3,x:MX,y:MY,v:null};KEY=null;for(const k in oc)delete oc[k];build();show(null);msg("Palace erased. A new one was generated.");draw()};
+draw();msg("Walls are numbered. Every note has an address like C5-23 or C5-K. Press E next to a wall or object to start.");
+
+</script></body></html>
