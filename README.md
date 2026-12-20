@@ -64,7 +64,7 @@ Normal notes appear as readable text in the backup. Only secret notes are encryp
 - A strict Content Security Policy stops the page from making network requests.
 - When you use the hosted page, GitHub serves the file to you like any web page; the app itself sends nothing. A hosted page can be changed by whoever controls the repository, so if you store sensitive hints, you can save a copy of `index.html` from the repository and check its hash.
 
-**What it cannot protect against:** malware or keyloggers on your device, malicious browser extensions, someone using your unlocked device, and a tampered copy of the app. Only run copies whose hash matches the release.
+**What it cannot protect against:** malware or keyloggers on your device, malicious browser extensions, someone using your unlocked device, and a tampered copy of the app. Only run copies whose hash matches the one in this README.
 
 ## Verify the file
 
@@ -81,8 +81,6 @@ SHA-256 of `index.html` v1.5:
 ```
 8a3ccc2f4fdee161abf9163521bcc0e7350eb3809b92ed9b27a568fa80c4ca96
 ```
-
-(Update this line with every version.)
 
 ## Platform notes
 
